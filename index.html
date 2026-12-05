@@ -10,6 +10,21 @@
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="manifest" href="manifest.json">
 <title>流星ポインター</title>
+<meta name="description" content="スマホをリモコンのように流れ星の方向へ向けると、方位と高度角から、流れた場所を地図に推定します。Android・iPhone対応。">
+<!-- SNSで共有されたときの表示(OGP)。【ユーザー名】と【リポジトリ名】を、公開するページのアドレスに合わせて書き換えてください(3か所) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="流星ポインター">
+<meta property="og:title" content="流星ポインター">
+<meta property="og:description" content="スマホを流れ星に向けるだけ。方位と高度角から、流れた場所を地図に推定します(Android・iPhone対応)。">
+<meta property="og:url" content="https://【ユーザー名】.github.io/【リポジトリ名】/">
+<meta property="og:image" content="https://【ユーザー名】.github.io/【リポジトリ名】/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="流星ポインター">
+<meta name="twitter:description" content="スマホを流れ星に向けるだけ。方位と高度角から、流れた場所を地図に推定します。">
+<meta name="twitter:image" content="https://【ユーザー名】.github.io/【リポジトリ名】/ogp.png">
 <meta name="application-name" content="流星ポインター">
 <meta name="apple-mobile-web-app-title" content="流星ポインター">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -22,6 +37,8 @@
          padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
   #head { display:flex; justify-content:space-between; align-items:flex-end; padding-right:14px; }
   #dir { font-size:30px; font-weight:700; padding:10px 14px 0; white-space:pre; line-height:1.25; }
+  #headR { flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  #helpBtn { padding:6px 12px; font-size:13px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--fg); }
   #credit { flex:none; font-size:11px; color:var(--dim); padding-bottom:4px; white-space:nowrap; }
   #info { font-size:13px; padding:4px 14px; min-height:2.6em; white-space:pre-line; color:var(--fg); }
   .row { display:flex; gap:6px; padding:3px 14px 5px; align-items:center; }
@@ -50,6 +67,18 @@
   [hidden] { display:none !important; }
   #row1 button { flex:1 1 auto; white-space:nowrap; }
   #dbg { font-size:11px; color:var(--dim); }
+  #help { position:fixed; inset:0; z-index:3300; display:flex; background:rgba(0,0,0,.6); overflow-y:auto; }
+  #help .box { width:min(90vw,380px); margin:auto; padding:16px 16px 14px; background:var(--bg); color:var(--fg);
+               border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.5); }
+  #help h2 { margin:0 0 4px; font-size:19px; letter-spacing:.08em; text-align:center; }
+  #help .start-fig { height:min(26vh,210px); margin:6px auto 8px; }
+  #help .cap { margin:0 0 12px; font-size:15px; line-height:1.6; text-align:center; font-weight:700; }
+  #help ol, #help ul { margin:0 0 10px; padding-left:1.4em; font-size:14px; line-height:1.65; }
+  #help li { margin-bottom:4px; }
+  #help .sub { margin:10px 0 4px; font-size:13px; color:var(--dim); }
+  #help button.close { display:block; margin:12px auto 0; min-width:110px; padding:10px 20px; font-size:15px; border-radius:8px;
+                       border:1px solid var(--fg); background:var(--panel); color:var(--fg); }
+  body.night #help { background:rgba(0,0,0,.75); } body.night #help .box { box-shadow:none; }
   #notice { position:fixed; inset:0; z-index:3200; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); }
   #notice .box { width:min(76vw,280px); padding:18px 16px 14px; text-align:center; background:var(--bg); color:var(--fg);
                  border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 20px rgba(0,0,0,.5); }
@@ -118,7 +147,10 @@
 <body>
 <div id="head">
   <div id="dir">方位 --°<br>高度角 --°</div>
-  <div id="credit">© 天体感測室</div>
+  <div id="headR">
+    <button id="helpBtn" type="button">使い方</button>
+    <div id="credit">© 天体感測室</div>
+  </div>
 </div>
 <div id="info">計測中</div>
 <div class="row" id="sensorRow" hidden><span id="dbg"></span></div>
@@ -153,6 +185,29 @@
   <button type="button" data-km="100">流星 100km</button>
   <button type="button" data-km="400">ISS 400km</button>
   <button type="button" data-km="380000">月 380000km</button>
+</div>
+
+<div id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="box">
+    <h2 id="helpTitle">使い方</h2>
+    <div class="start-fig" role="img" aria-label="スマホをリモコンのように持って、流れ星の方向に向けるイメージ"></div>
+    <p class="cap">スマホを<br>テレビのリモコンのように持って、<br>流れ星が流れたところを指します</p>
+    <ol>
+      <li>最初に、<b>地図を長押し</b>して、観測地を設定します。観測地が決まっていないと、場所を推定できません。</li>
+      <li>流れ星が流れた方向に、<b>スマホの上端</b>を向けます。リモコンを向けるように、まっすぐ指してください。画面に、方位と高度角が出ます。</li>
+      <li><b>「ロック」</b>を押すと、測定が固定され、流れた場所の推定位置が、地図に出ます。</li>
+      <li>もう一度押す（「解除して再計測」）と、続けて測れます。</li>
+    </ol>
+    <p class="sub">ポイント</p>
+    <ul>
+      <li>地図に出る場所は、高さ100kmを仮定した推定位置です。隕石の落下地点ではありません。</li>
+      <li>金属や磁石の近くでは、方位がずれます。</li>
+      <li>暗い場所では、「ナイトモード」が便利です。</li>
+      <li>「観測結果」で、測定の一覧を見たり、コピーしたりできます。</li>
+      <li>「拡張モード」では、高さの変更、連続計測、Google Earth用ファイルの出力ができます。</li>
+    </ul>
+    <button id="helpClose" class="close" type="button">閉じる</button>
+  </div>
 </div>
 
 <div id="notice" hidden role="dialog" aria-modal="true" aria-label="お知らせ">
@@ -677,6 +732,16 @@ hlist.addEventListener('pointerdown', e => {
   hideHList(); $('height').blur();
   $('height').dispatchEvent(new Event('change'));                  // 範囲の確認などを通す
 });
+
+// ---------- 使い方の説明 ----------
+function showHelp(on) {
+  $('help').hidden = !on;
+  if (on) $('helpClose').focus(); else $('helpBtn').focus();
+}
+$('helpBtn').addEventListener('click', () => showHelp(true));
+$('helpClose').addEventListener('click', () => showHelp(false));
+$('help').addEventListener('click', e => { if (e.target === $('help')) showHelp(false); });   // 枠の外をタップしても閉じる
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('help').hidden) showHelp(false); });
 
 // ---------- 拡張モード(初めての人向けに、上級者向けの機能は普段は隠す) ----------
 function setExt(on) {
