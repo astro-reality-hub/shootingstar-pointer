@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <title>流星ポインター</title>
 <meta name="description" content="スマホをリモコンのように流れ星の方向へ向けると、方位と高度角から、流れた場所を地図に推定します。Android・iPhone対応。">
+<!-- SNSで共有されたときの表示(OGP) -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="流星ポインター">
 <meta property="og:title" content="流星ポインター">
@@ -94,7 +95,10 @@
   #kml { flex:2.6; } #closeResult { flex:.8; }
   #start { position:fixed; inset:0; z-index:3000; display:flex; overflow-y:auto; background:var(--bg); }
   .start-box { width:min(88vw,360px); text-align:center; margin:auto; padding:14px 0; }
-  .start-title { font-size:26px; font-weight:700; letter-spacing:.12em; margin-bottom:6px; }
+  .start-head { display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:6px; }
+  .start-icon { width:56px; height:56px; border-radius:13px; flex:none; }
+  body.night .start-icon { filter:grayscale(1) brightness(0.15) sepia(1) saturate(16) hue-rotate(-22deg) brightness(0.95); }   /* ナイトモードでは、他の表示と同じ暗い赤に */
+  .start-title { font-size:26px; font-weight:700; letter-spacing:.12em; }
   .start-lead { font-size:14px; color:var(--dim); margin:0 0 20px; }
   .startbtn { display:flex; flex-direction:column; align-items:center; width:100%; margin-bottom:12px; padding:22px 8px;
               font-size:22px; font-weight:700; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--fg); }
@@ -218,7 +222,7 @@
 
 <div id="start">
   <div class="start-box">
-    <div class="start-title">流星ポインター</div>
+    <div class="start-head"><img class="start-icon" src="icon-192.png" width="56" height="56" alt=""><div class="start-title">流星ポインター</div></div>
     <div class="start-fig" role="img" aria-label="スマホをリモコンのように持って、流れ星の方向に向けるイメージ"></div>
     <p class="start-lead">お使いの機種を選んで開始してください</p>
     <button id="startAndroid" class="startbtn" type="button">Android で開始<small>Chrome で開いてください</small></button>
