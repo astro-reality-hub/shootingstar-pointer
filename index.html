@@ -40,6 +40,8 @@
   #headR { flex:none; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
   #helpBtn { padding:6px 12px; font-size:13px; border-radius:8px; border:1px solid var(--line); background:var(--panel); color:var(--fg); }
   #credit { flex:none; font-size:11px; color:var(--dim); padding-bottom:4px; white-space:nowrap; }
+  #gmap { display:block; text-align:center; font-size:13px; padding:0 14px 6px; color:var(--fg); }
+  #gmap[hidden] { display:none; }
   #info { font-size:13px; padding:4px 14px; min-height:2.6em; white-space:pre-line; color:var(--fg); }
   .row { display:flex; gap:6px; padding:3px 14px 5px; align-items:center; }
   .row button, .ptools button, .ptools a.btn { flex:1; background:var(--panel); color:var(--fg); border:1px solid var(--line);
@@ -162,6 +164,7 @@
   </div>
 </div>
 <div id="info">計測中</div>
+<a id="gmap" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
 <div class="row" id="sensorRow" hidden><span id="dbg"></span></div>
 <div class="row" id="row1">
   <button id="result" aria-pressed="false">観測結果</button>
@@ -213,7 +216,7 @@
       <li>金属や磁石の近くでは、方位がずれます。</li>
       <li>暗い場所では、「ナイトモード」が便利です。</li>
       <li>「観測結果」で、測定の一覧を見たり、コピーしたりできます。</li>
-      <li>「拡張モード」では、高さの変更、連続計測、Google Earth用ファイルの出力ができます。</li>
+      <li>「拡張モード」では、高さの変更、連続計測、Google Earth用ファイルの出力ができます。月などの遠い場所で、推定位置が地図に収まらないときは、画面に「Googleマップで開く」が出ます。</li>
     </ul>
     <button id="helpClose" class="close" type="button">閉じる</button>
   </div>
@@ -489,7 +492,19 @@ function plotMeteor(az, alt) {
 const MAX_DATA = 300, MAX_MS = 300000;
 let running = false, runTimer = null, runStart = 0, runCount = 0, runId = 0, trail = null;
 
+// 拡張モードで、最新の推定位置が遠い(地図に収まらない)ときだけ、緯度経度とGoogleマップへのリンクを出す
+function updateMapLink() {
+  const a = $('gmap'), r = records[records.length - 1];
+  const show = !!(observer && r && $('ext').getAttribute('aria-pressed') === 'true' && isFar(L.latLng(r.lat, r.lon)));
+  if (show) {
+    const ns = r.lat >= 0 ? '北緯' : '南緯', ew = r.lon >= 0 ? '東経' : '西経';
+    a.href = `https://www.google.com/maps/search/?api=1&query=${r.lat.toFixed(6)},${r.lon.toFixed(6)}`;
+    a.textContent = `#${r.n} の推定位置をGoogleマップで開く(${ns}${Math.abs(r.lat).toFixed(2)}° ${ew}${Math.abs(r.lon).toFixed(2)}°)`;
+  }
+  if (a.hidden === show) { a.hidden = !show; map.invalidateSize(); }   // 表示の有無で地図の高さが変わるため
+}
 function fitAll() {
+  updateMapLink();
   if (!observer || !historyPoints.length) return;
   if (maxGroundKm < 20) map.setView(observer, 10);
   else if (isFar(...historyPoints)) map.setView(historyPoints[historyPoints.length - 1], 5);   // 遠いとき: 最新の推定位置を中心に、地図が出る最小の倍率で表示
@@ -545,6 +560,7 @@ function tick() {
     else currentLine = L.polyline([observer, p], { className: 'm-line' }).addTo(map);
     if (runCount === 1) fitAll();
   }
+  updateMapLink();
   if ($('bottom').classList.contains('show-result')) refreshResult();
   $('info').textContent = `連続計測中 ${runCount}/${MAX_DATA} (${mm} / 05:00)\n最新 #${r.n}: ${fix.lat.toFixed(6)}, ${fix.lon.toFixed(6)}(地表 ${fmtKm(fix.groundKm)} km)`;
 }
@@ -598,6 +614,7 @@ $('clear').addEventListener('click', () => {
   if (currentLine) map.removeLayer(currentLine);
   meteorMarkers = []; historyPoints = []; currentLine = null; maxGroundKm = 0;
   records = []; store('records', records);
+  updateMapLink();
   if ($('bottom').classList.contains('show-result')) refreshResult();
 });
 
@@ -780,6 +797,7 @@ function setExt(on) {
     $('decl').value = (observer ? declApprox(observer.lat) : -7.5).toFixed(1);
   }
   showDiag();
+  updateMapLink();
   store('ext', on);
 }
 $('ext').addEventListener('click', () => setExt($('ext').getAttribute('aria-pressed') !== 'true'));
