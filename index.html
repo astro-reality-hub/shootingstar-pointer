@@ -150,7 +150,6 @@
   body.night .leaflet-popup-content-wrapper, body.night .leaflet-popup-tip,
   body.night .leaflet-tooltip { background:#000; color:#a33; border:1px solid #511; box-shadow:none; }
   body.night .leaflet-tooltip-top:before { border-top-color:#511; }
-  .leaflet-control-attribution { max-width:92vw; font-size:10px; line-height:1.3; }
   body.night .leaflet-bar a, body.night .leaflet-control-attribution
     { background:#000; color:#a33; border-color:#511; }
   body.night .leaflet-control-attribution a { color:#733; }
@@ -253,22 +252,11 @@ const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 const load = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 
 // ---------- 地図 ----------
-const map = L.map('map', { minZoom: 2, maxZoom: 18 }).setView([37.5, 137.5], 5);
+const map = L.map('map', { minZoom: 5, maxZoom: 18 }).setView([37.5, 137.5], 5);
 L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
-  minZoom: 2, maxZoom: 18,
+  minZoom: 5, maxZoom: 18,
   attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>'
 }).addTo(map);
-// 地理院タイル一覧の「標準地図(ズームレベル5〜8)」の備考にある、追加で明示する出所。ズーム8以下のときだけ表示する
-const SRC_CREDIT = 'The bathymetric contours are derived from those contained within the GEBCO Digital Atlas, published by the BODC on behalf of IOC and IHO (2003) (<a href="https://www.gebco.net">https://www.gebco.net</a>) 海上保安庁許可第292502号（水路業務法第25条に基づく類似刊行物） / Shoreline data is derived from: United States. National Imagery and Mapping Agency. "Vector Map Level 0 (VMAP0)." Bethesda, MD: Denver, CO: The Agency; USGS Information Services, 1997.';
-let srcCreditOn = false;
-function updateSrcCredit() {
-  const on = map.getZoom() <= 8;
-  if (on === srcCreditOn) return;
-  srcCreditOn = on;
-  if (on) map.attributionControl.addAttribution(SRC_CREDIT); else map.attributionControl.removeAttribution(SRC_CREDIT);
-}
-map.on('zoomend', updateSrcCredit);
-updateSrcCredit();
 window.addEventListener('resize', () => map.invalidateSize());
 
 // ---------- 状態 ----------
@@ -510,8 +498,7 @@ function updateMapLink() {
   const show = !!(observer && r && $('ext').getAttribute('aria-pressed') === 'true' && isFar(L.latLng(r.lat, r.lon)));
   if (show) {
     const ns = r.lat >= 0 ? '北緯' : '南緯', ew = r.lon >= 0 ? '東経' : '西経';
-    const ll = `${r.lat.toFixed(6)},${r.lon.toFixed(6)}`;
-    a.href = `https://www.google.com/maps/place/${ll}/@${ll},1z`;   // 推定位置に印を付け、最初から世界全体が見える倍率(1z)で開く
+    a.href = `https://www.google.com/maps/search/?api=1&query=${r.lat.toFixed(6)},${r.lon.toFixed(6)}`;
     a.textContent = `#${r.n} の推定位置をGoogleマップで開く(${ns}${Math.abs(r.lat).toFixed(2)}° ${ew}${Math.abs(r.lon).toFixed(2)}°)`;
   }
   if (a.hidden === show) { a.hidden = !show; map.invalidateSize(); }   // 表示の有無で地図の高さが変わるため
@@ -520,11 +507,15 @@ function fitAll() {
   updateMapLink();
   if (!observer || !historyPoints.length) return;
   if (maxGroundKm < 20) map.setView(observer, 10);
-  else map.fitBounds(L.latLngBounds([observer, ...historyPoints]), { paddingTopLeft: [40, 40], paddingBottomRight: [40, 110] });
+  else if (isFar(...historyPoints)) map.setView(historyPoints[historyPoints.length - 1], 5);   // 遠いとき: 最新の推定位置を中心に、地図が出る最小の倍率で表示
+  else map.fitBounds(L.latLngBounds([observer, ...historyPoints]), { padding: [40, 40] });
 }
 // 観測地点と点(群)が、地図の絵が出る最小の倍率(5)でも1画面に収まらないほど遠いか
 function isFar(...pts) {
-  return map.getBoundsZoom(L.latLngBounds([observer, ...pts]), false, L.point(80, 80)) < 5;
+  map.setMinZoom(1);                                                // いったん縮小できるようにして、収まる倍率を調べる
+  const z = map.getBoundsZoom(L.latLngBounds([observer, ...pts]), false, L.point(80, 80));
+  map.setMinZoom(5);
+  return z < 5;
 }
 function addDot(r) {
   const p = L.latLng(r.lat, r.lon);
@@ -560,9 +551,9 @@ function tick() {
   };
   records.push(r); store('records', records); runCount++;
   const p = addDot(r);
-  if (isFar(p)) {                          // 遠いとき: 線は引かず、観測地と推定位置が入る広さまで縮小して表示する
+  if (isFar(p)) {                          // 遠いとき: 線は引かず、推定位置を地図の中心に表示する
     if (currentLine) { map.removeLayer(currentLine); currentLine = null; }
-    map.fitBounds(L.latLngBounds([observer, ...historyPoints]), { paddingTopLeft: [40, 40], paddingBottomRight: [40, 110], animate: false });
+    map.setView(p, 5, { animate: false });
   } else {
     trail.addLatLng(p);
     if (currentLine) currentLine.setLatLngs([observer, p]);
