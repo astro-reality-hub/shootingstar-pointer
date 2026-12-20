@@ -498,7 +498,8 @@ function updateMapLink() {
   const show = !!(observer && r && $('ext').getAttribute('aria-pressed') === 'true' && isFar(L.latLng(r.lat, r.lon)));
   if (show) {
     const ns = r.lat >= 0 ? '北緯' : '南緯', ew = r.lon >= 0 ? '東経' : '西経';
-    a.href = `https://www.google.com/maps/search/?api=1&query=${r.lat.toFixed(6)},${r.lon.toFixed(6)}`;
+    const ll = `${r.lat.toFixed(6)},${r.lon.toFixed(6)}`;
+    a.href = `https://www.google.com/maps/place/${ll}/@${ll},1z`;   // 推定位置に印を付け、最初から世界全体が見える倍率(1z)で開く
     a.textContent = `#${r.n} の推定位置をGoogleマップで開く(${ns}${Math.abs(r.lat).toFixed(2)}° ${ew}${Math.abs(r.lon).toFixed(2)}°)`;
   }
   if (a.hidden === show) { a.hidden = !show; map.invalidateSize(); }   // 表示の有無で地図の高さが変わるため
